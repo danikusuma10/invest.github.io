@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WealthTrack ID — Portfolio Tracker & Rebalancing Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-body: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-input: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --us-color: #6366f1;
+      --id-color: #10b981;
+      --gold-color: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    html.dark {
+      --bg-body: #090d16;
+      --bg-card: #111827;
+      --bg-subtle: #182234;
+      --bg-input: #0f172a;
+      --border: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --us-color: #6366f1;
+      --id-color: #10b981;
+      --gold-color: #f59e0b;
+      --danger: #f87171;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.5;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    /* PIN LOCK SCREEN */
+    .pin-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #070b14;
+    }
+    .pin-card {
+      width: 100%;
+      max-width: 370px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      color: #f8fafc;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    .pin-logo {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 14px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      color: #fff;
+    }
+    .pin-card h2 { font-size: 20px; margin-bottom: 6px; }
+    .pin-card p { font-size: 13px; color: #94a3b8; margin-bottom: 18px; }
+    .pin-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 24px;
+      letter-spacing: 12px;
+      text-align: center;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #090d16;
+      color: #ffffff;
+      outline: none;
+      margin-bottom: 14px;
+    }
+    .pin-input:focus { border-color: #6366f1; }
+    .pin-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #6366f1;
+      color: #fff;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .pin-btn:hover { background: #4f46e5; }
+    .pin-error {
+      min-height: 20px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: #f87171;
+    }
+
+    /* MAIN APP LAYOUT */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.16);
+      color: #818cf8;
+    }
+    .brand-sub { font-size: 12px; color: var(--text-muted); }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .rate-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+    .rate-box input {
+      width: 82px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed var(--accent);
+      color: var(--text-main);
+      font-weight: 600;
+      text-align: right;
+      padding: 2px 4px;
+      outline: none;
+    }
+
+    .btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-sm { padding: 4px 9px; font-size: 11.5px; }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      padding: 10px 14px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* METRIC CARDS */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .metric-value {
+      font-size: 21px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .metric-sub { font-size: 12px; color: var(--text-muted); }
+    .text-pos { color: var(--success); }
+    .text-neg { color: var(--danger); }
+    .text-warn { color: var(--warning); }
+
+    /* CHARTS & GRID */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .card-desc { font-size: 12px; color: var(--text-muted); }
+    .chart-wrap { position: relative; height: 260px; width: 100%; }
+
+    /* FORMS */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .form-group input, .form-group select {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+
+    /* TABLES */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+    }
+    .inline-price {
+      width: 105px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 12.5px;
+      text-align: right;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pill-us { background: rgba(99, 102, 241, 0.16); color: #818cf8; }
+    .pill-id { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .pill-gold { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 28px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LAYAR KUNCI PIN (SHA-256) -->
+  <div id="pinLockScreen" class="pin-overlay" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+    <div class="pin-card">
+      <div class="pin-logo">W</div>
+      <h2 id="pinTitle">WealthTrack ID</h2>
+      <p>Masukkan PIN 4 digit untuk membuka dashboard</p>
+      <input
+        id="pinInput"
+        class="pin-input"
+        type="password"
+        inputmode="numeric"
+        maxlength="4"
+        pattern="[0-9]*"
+        autocomplete="off"
+        placeholder="••••"
+      />
+      <button id="pinUnlockBtn" class="pin-btn" type="button">Buka Dashboard</button>
+      <div id="pinErrorMsg" class="pin-error" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- KONTEN UTAMA APLIKASI -->
+  <div id="appContainer" style="display: none;">
+    <div class="container">
+      <header>
+        <div class="brand">
+          <div class="brand-icon">↗</div>
+          <div>
+            <h1>WealthTrack ID <span class="badge">Multi-Asset DCA</span></h1>
+            <div class="brand-sub">ETF/Saham AS • Saham Indonesia • Emas</div>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="rate-box">
+            <span>USD/IDR: Rp</span>
+            <input id="usdRateInput" type="number" step="1" min="1000" value="16200" />
+            <button id="saveRateBtn" class="btn btn-primary btn-sm" type="button">✓ Update</button>
+          </div>
+          <button id="themeToggleBtn" class="btn" type="button">☀️ Light</button>
+          <button id="openBackupBtn" class="btn" type="button">⇅ Backup / Reset</button>
+          <button id="lockNowBtn" class="btn" type="button">🔒 Kunci</button>
+        </div>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="tabDashboard" type="button">Dashboard & Analisis</button>
+        <button class="tab-btn" data-tab="tabInput" type="button">Input Transaksi & Dividen</button>
+        <button class="tab-btn" data-tab="tabHoldings" type="button">Daftar Aset & Riwayat</button>
+        <button class="tab-btn" data-tab="tabStrategy" type="button">Target Alokasi & Simulasi</button>
+      </nav>
+
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tabDashboard" class="tab-panel active">
+        <div class="metrics-grid">
+          <div class="card">
+            <div class="metric-label">Nilai Portofolio</div>
+            <div id="mTotalValue" class="metric-value">Rp 0</div>
+            <div id="mTotalUsd" class="metric-sub">≈ $0.00 USD</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Modal Pokok</div>
+            <div id="mTotalCost" class="metric-value">Rp 0</div>
+            <div id="mTxCount" class="metric-sub">0 transaksi tercatat</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Floating Gain/Loss</div>
+            <div id="mGainLoss" class="metric-value">Rp 0</div>
+            <div id="mGainPct" class="metric-sub">0.00%</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Dividen Terkumpul</div>
+            <div id="mDividends" class="metric-value">Rp 0</div>
+            <div id="mDivCount" class="metric-sub">0 kali pembagian dividen</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Status Portofolio</div>
+            <div id="mStatusTitle" class="metric-value">Belum Ada Data</div>
+            <div id="mStatusSub" class="metric-sub">Deviasi maks: 0.0%</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Alokasi Aktual vs Target</div>
+                <div class="card-desc">Lingkaran luar: Aktual saat ini • Lingkaran dalam: Target ideal</div>
+              </div>
+              <span id="targetRatioBadge" class="badge">50% : 35% : 15%</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="allocChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Perbandingan Modal vs Nilai Pasar (IDR)</div>
+                <div class="card-desc">Kinerja pertumbuhan masing-masing kelas aset dalam Rupiah</div>
+              </div>
+              <button class="btn btn-sm" type="button" onclick="switchTab('tabHoldings')">Update Harga Pasar →</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="perfChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- SMART DCA REBALANCING -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Kalkulator Smart DCA Rebalancing</div>
+              <div class="card-desc">Alokasi dana setoran baru otomatis diprioritaskan ke kelas aset yang bobotnya tertinggal (underweight)</div>
+            </div>
+            <div class="rate-box">
+              <span>DCA / Bulan: Rp</span>
+              <input id="dcaMonthlyInput" type="number" step="100000" min="0" value="3000000" style="width:110px;" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kelas Aset</th>
+                  <th>Nilai Aktual</th>
+                  <th>Bobot Aktual</th>
+                  <th>Target Bobot</th>
+                  <th>Selisih (Deviasi)</th>
+                  <th>Rekomendasi Setoran Bulan Ini</th>
+                </tr>
+              </thead>
+              <tbody id="dcaTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INPUT TRANSAKSI & DIVIDEN -->
+      <section id="tabInput" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Catat Pembelian Aset atau Dividen Masuk</div>
+              <div class="card-desc">Untuk Saham Indonesia input jumlah dalam Lot (otomatis ×100 lembar). Untuk ETF AS gunakan USD.</div>
+            </div>
+          </div>
+          <form id="txForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="txType">Jenis Transaksi</label>
+                <select id="txType" required>
+                  <option value="BUY">Beli / Tambah Unit (BUY)</option>
+                  <option value="DIVIDEND">Dividen / Imbal Hasil (DIVIDEND)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="txClass">Kelas Aset</label>
+                <select id="txClass" required>
+                  <option value="US_ETF">ETF / Saham AS (USD)</option>
+                  <option value="ID_STOCK">Saham Indonesia (IDR / Lot)</option>
+                  <option value="GOLD">Emas Digital / Fisik (IDR / Gram)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="txTicker">Kode / Ticker Aset</label>
+                <input id="txTicker" type="text" placeholder="Contoh: VOO / BBRI / ANTAM" required />
+              </div>
+              <div class="form-group">
+                <label for="txDate">Tanggal Transaksi</label>
+                <input id="txDate" type="date" required />
+              </div>
+              <div class="form-group" id="qtyGroup">
+                <label id="txQtyLabel" for="txQty">Jumlah Unit / Lembar</label>
+                <input id="txQty" type="number" step="any" min="0" placeholder="Contoh: 0.5" required />
+              </div>
+              <div class="form-group">
+                <label id="txPriceLabel" for="txPrice">Harga per Unit (USD)</label>
+                <input id="txPrice" type="number" step="any" min="0" placeholder="Contoh: 510.25" required />
+              </div>
+              <div class="form-group">
+                <label for="txFee">Biaya Admin / Fee / Cetak (IDR)</label>
+                <input id="txFee" type="number" step="any" min="0" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="txNote">Catatan (Opsional)</label>
+                <input id="txNote" type="text" placeholder="Misal: DCA Rutin Bulan Ini" />
+              </div>
+            </div>
+            <div style="margin-top: 16px;">
+              <button class="btn btn-primary" type="submit">+ Simpan Transaksi</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: HOLDINGS & RIWAYAT -->
+      <section id="tabHoldings" class="tab-panel">
+        <div class="card" style="margin-bottom: 18px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Daftar Kepemilikan Aset (Holdings)</div>
+              <div class="card-desc">Ubah kolom "Harga Pasar Kini" langsung untuk menghitung ulang valuasi & gain/loss</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kelas</th>
+                  <th>Ticker</th>
+                  <th>Total Unit</th>
+                  <th>Harga Rata-Rata</th>
+                  <th>Harga Pasar Kini</th>
+                  <th>Modal (IDR)</th>
+                  <th>Valuasi (IDR)</th>
+                  <th>Gain/Loss</th>
+                </tr>
+              </thead>
+              <tbody id="holdingsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Riwayat Transaksi & Dividen</div>
+              <div class="card-desc">Seluruh catatan tersimpan lokal di browser perangkat ini</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Tipe</th>
+                  <th>Kelas</th>
+                  <th>Ticker</th>
+                  <th>Jumlah</th>
+                  <th>Harga / Nominal</th>
+                  <th>Fee (IDR)</th>
+                  <th>Catatan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="txHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TARGET ALOKASI & SIMULASI -->
+      <section id="tabStrategy" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pengaturan Bobot Target Portofolio</div>
+                <div class="card-desc">Total persentase harus berjumlah 100% (Default Agresif: 50% : 35% : 15%)</div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="targetUsInput">Target ETF / Saham AS (%)</label>
+                <input id="targetUsInput" type="number" min="0" max="100" value="50" />
+              </div>
+              <div class="form-group">
+                <label for="targetIdInput">Target Saham Indonesia (%)</label>
+                <input id="targetIdInput" type="number" min="0" max="100" value="35" />
+              </div>
+              <div class="form-group">
+                <label for="targetGoldInput">Target Emas (%)</label>
+                <input id="targetGoldInput" type="number" min="0" max="100" value="15" />
+              </div>
+            </div>
+            <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="saveTargetsBtn" class="btn btn-primary" type="button">Simpan Target Alokasi</button>
+              <button id="presetAggressiveBtn" class="btn" type="button">Preset Agresif (50/35/15)</button>
+              <button id="presetBalancedBtn" class="btn" type="button">Preset Seimbang (45/35/20)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Proyeksi Compounding Jangka Panjang</div>
+                <div class="card-desc">Simulasi akumulasi dari nilai portofolio saat ini + DCA bulanan</div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="simYearsInput">Horizon Waktu (Tahun)</label>
+                <input id="simYearsInput" type="number" min="1" max="40" value="25" />
+              </div>
+              <div class="form-group">
+                <label for="simReturnInput">Asumsi Return Tahunan (%)</label>
+                <input id="simReturnInput" type="number" step="0.5" min="1" max="25" value="9.2" />
+              </div>
+            </div>
+            <div id="simResultBox" style="margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border);"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL BACKUP / RESTORE / RESET -->
+  <div id="backupModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Backup, Restore & Reset Data Lokal</div>
+          <div class="card-desc">Export data ke file JSON secara berkala agar aman saat pindah perangkat atau membersihkan browser</div>
+        </div>
+        <button id="closeBackupBtn" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <div class="modal-actions">
+        <button id="exportJsonBtn" class="btn btn-primary" type="button">⬇ Export JSON</button>
+        <button id="exportCsvBtn" class="btn" type="button">⬇ Export CSV</button>
+        <label class="btn" style="cursor:pointer;">
+          ⬆ Import JSON
+          <input id="importJsonInput" type="file" accept=".json,application/json" style="display:none;" />
+        </label>
+        <button id="resetDataBtn" class="btn btn-danger" type="button">🗑 Reset Data Kosong</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. KEAMANAN PIN LOCK (SHA-256 HASH)
+    // ==========================================
+    (function initPinGuard() {
+      const EXPECTED_PIN_HASH = "7dc8783966ae7508aed233b54f58ea86dadec8384a7bb1aa6bea68c5c18c5690";
+      const PIN_SALT = "wealthtrack-id-pin-v1:";
+      const COOLDOWN_KEY = "wt_pin_cooldown_until_v1";
+      const FAIL_KEY = "wt_pin_fail_count_v1";
+
+      const lockScreen = document.getElementById("pinLockScreen");
+      const appContainer = document.getElementById("appContainer");
+      const pinInput = document.getElementById("pinInput");
+      const pinUnlockBtn = document.getElementById("pinUnlockBtn");
+      const pinErrorMsg = document.getElementById("pinErrorMsg");
+      const lockNowBtn = document.getElementById("lockNowBtn");
+
+      async function sha256Hex(text) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error("Web Crypto API membutuhkan konteks aman (HTTPS atau localhost).");
+        }
+        const data = new TextEncoder().encode(text);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function unlockDashboard() {
+        sessionStorage.removeItem(FAIL_KEY);
+        lockScreen.style.display = "none";
+        appContainer.style.display = "block";
+        pinErrorMsg.textContent = "";
+        pinInput.value = "";
+        if (typeof renderAll === "function") renderAll();
+      }
+
+      function lockDashboard() {
+        appContainer.style.display = "none";
+        lockScreen.style.display = "flex";
+        pinInput.value = "";
+        setTimeout(() => pinInput.focus(), 50);
+      }
+
+      async function verifyPin() {
+        const now = Date.now();
+        const cooldownUntil = Number(sessionStorage.getItem(COOLDOWN_KEY) || "0");
+        if (now < cooldownUntil) {
+          const sisa = Math.ceil((cooldownUntil - now) / 1000);
+          pinErrorMsg.textContent = `Terlalu banyak percobaan. Coba lagi dalam ${sisa} detik.`;
+          return;
+        }
+
+        const raw = pinInput.value.trim();
+        if (!/^\d{4}$/.test(raw)) {
+          pinErrorMsg.textContent = "PIN harus terdiri dari 4 angka.";
+          return;
+        }
+
+        try {
+          const digest = await sha256Hex(PIN_SALT + raw);
+          if (digest === EXPECTED_PIN_HASH) {
+            unlockDashboard();
+          } else {
+            const fails = Number(sessionStorage.getItem(FAIL_KEY) || "0") + 1;
+            sessionStorage.setItem(FAIL_KEY, String(fails));
+            pinInput.value = "";
+            if (fails >= 3) {
+              sessionStorage.setItem(COOLDOWN_KEY, String(Date.now() + 30000));
+              sessionStorage.setItem(FAIL_KEY, "0");
+              pinErrorMsg.textContent = "PIN salah 3 kali. Dikunci sementara 30 detik.";
+            } else {
+              pinErrorMsg.textContent = `PIN salah (${fails}/3).`;
+            }
+          }
+        } catch (err) {
+          pinErrorMsg.textContent = err.message || "Gagal memverifikasi PIN.";
+        }
+      }
+
+      pinUnlockBtn.addEventListener("click", verifyPin);
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") verifyPin();
+      });
+      lockNowBtn.addEventListener("click", lockDashboard);
+
+      lockDashboard();
+    })();
+
+    // ==========================================
+    // 2. STATE & PENYIMPANAN LOKAL (BERSIH RP 0)
+    // ==========================================
+    const STORAGE_KEY = "wealthtrack_id_state_v1";
+    const THEME_KEY = "wealthtrack_id_theme_v1";
+
+    const defaultState = {
+      usdRate: 16200,
+      monthlyDca: 3000000,
+      targets: { US_ETF: 50, ID_STOCK: 35, GOLD: 15 },
+      marketPrices: {}, // key: "CLASS:TICKER" -> number
+      transactions: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          usdRate: Number(parsed.usdRate) || 16200,
+          monthlyDca: Number(parsed.monthlyDca) >= 0 ? Number(parsed.monthlyDca) : 3000000,
+          targets: parsed.targets || { US_ETF: 50, ID_STOCK: 35, GOLD: 15 },
+          marketPrices: parsed.marketPrices || {},
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+        };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    let state = loadState();
+    let allocChartInstance = null;
+    let perfChartInstance = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // ==========================================
+    // 3. FORMATTER & HELPER
+    // ==========================================
+    const fmtIdr = (n) =>
+      new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 0
+      }).format(Math.round(n || 0));
+
+    const fmtUsd = (n) =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(n || 0);
+
+    const classLabels = {
+      US_ETF: "ETF / Saham AS",
+      ID_STOCK: "Saham Indonesia",
+      GOLD: "Emas"
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabId);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === tabId);
+      });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // ==========================================
+    // 4. DARK MODE / LIGHT MODE
+    // ==========================================
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.documentElement.classList.toggle("dark", isDark);
+      themeToggleBtn.textContent = isDark ? "☀️ Light" : "🌙 Dark";
+      localStorage.setItem(THEME_KEY, theme);
+      renderChartsOnly();
+    }
+
+    themeToggleBtn.addEventListener("click", () => {
+      const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+      applyTheme(next);
+    });
+
+    // ==========================================
+    // 5. AGREGASI PORTOFOLIO
+    // ==========================================
+    function computePortfolio() {
+      const holdingsMap = new Map();
+      let totalDividendsIdr = 0;
+      let dividendCount = 0;
+
+      for (const tx of state.transactions) {
+        const key = `${tx.assetClass}:${tx.ticker}`;
+        if (tx.type === "DIVIDEND") {
+          const divIdr = tx.assetClass === "US_ETF" ? tx.price * state.usdRate : tx.price;
+          totalDividendsIdr += divIdr;
+          dividendCount += 1;
+          continue;
+        }
+
+        if (!holdingsMap.has(key)) {
+          holdingsMap.set(key, {
+            key,
+            assetClass: tx.assetClass,
+            ticker: tx.ticker,
+            units: 0,
+            totalNativeCost: 0,
+            totalFeeIdr: 0,
+            lastBuyPrice: tx.price
+          });
+        }
+        const h = holdingsMap.get(key);
+        h.units += tx.units;
+        h.totalNativeCost += tx.units * tx.price;
+        h.totalFeeIdr += tx.fee || 0;
+        h.lastBuyPrice = tx.price;
+      }
+
+      const holdings = [];
+      const byClass = {
+        US_ETF: { costIdr: 0, valueIdr: 0 },
+        ID_STOCK: { costIdr: 0, valueIdr: 0 },
+        GOLD: { costIdr: 0, valueIdr: 0 }
+      };
+
+      for (const h of holdingsMap.values()) {
+        const avgPrice = h.units > 0 ? h.totalNativeCost / h.units : 0;
+        const currentPrice =
+          state.marketPrices[h.key] !== undefined ? Number(state.marketPrices[h.key]) : h.lastBuyPrice;
+        const mult = h.assetClass === "US_ETF" ? state.usdRate : 1;
+        const costIdr = h.totalNativeCost * mult + h.totalFeeIdr;
+        const valueIdr = h.units * currentPrice * mult;
+
+        byClass[h.assetClass].costIdr += costIdr;
+        byClass[h.assetClass].valueIdr += valueIdr;
+
+        holdings.push({
+          ...h,
+          avgPrice,
+          currentPrice,
+          costIdr,
+          valueIdr,
+          gainIdr: valueIdr - costIdr,
+          gainPct: costIdr > 0 ? ((valueIdr - costIdr) / costIdr) * 100 : 0
+        });
+      }
+
+      const totalCostIdr = byClass.US_ETF.costIdr + byClass.ID_STOCK.costIdr + byClass.GOLD.costIdr;
+      const totalValueIdr = byClass.US_ETF.valueIdr + byClass.ID_STOCK.valueIdr + byClass.GOLD.valueIdr;
+
+      return {
+        holdings,
+        byClass,
+        totalCostIdr,
+        totalValueIdr,
+        totalDividendsIdr,
+        dividendCount
+      };
+    }
+
+    // ==========================================
+    // 6. RENDER UI & CHARTS
+    // ==========================================
+    let latestSummary = null;
+
+    function renderChartsOnly() {
+      if (!latestSummary) return;
+      const isDark = document.documentElement.classList.contains("dark");
+      const textColor = isDark ? "#cbd5e1" : "#334155";
+      const gridColor = isDark ? "rgba(148, 163, 184, 0.14)" : "rgba(15, 23, 42, 0.08)";
+
+      const { byClass, totalValueIdr } = latestSummary;
+      const actualPcts =
+        totalValueIdr > 0
+          ? [
+              (byClass.US_ETF.valueIdr / totalValueIdr) * 100,
+              (byClass.ID_STOCK.valueIdr / totalValueIdr) * 100,
+              (byClass.GOLD.valueIdr / totalValueIdr) * 100
+            ]
+          : [0, 0, 0];
+
+      const targetPcts = [
+        Number(state.targets.US_ETF) || 0,
+        Number(state.targets.ID_STOCK) || 0,
+        Number(state.targets.GOLD) || 0
+      ];
+
+      const allocCtx = document.getElementById("allocChart");
+      if (allocChartInstance) allocChartInstance.destroy();
+      allocChartInstance = new Chart(allocCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["ETF / Saham AS", "Saham Indonesia", "Emas"],
+          datasets: [
+            {
+              label: "Aktual (%)",
+              data: actualPcts,
+              backgroundColor: ["#6366f1", "#10b981", "#f59e0b"],
+              borderColor: isDark ? "#111827" : "#ffffff",
+              borderWidth: 2
+            },
+            {
+              label: "Target (%)",
+              data: targetPcts,
+              backgroundColor: ["rgba(99,102,241,0.45)", "rgba(16,185,129,0.45)", "rgba(245,158,11,0.45)"],
+              borderColor: isDark ? "#111827" : "#ffffff",
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "48%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: textColor, boxWidth: 12, padding: 14 }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label} - ${ctx.label}: ${ctx.parsed.toFixed(1)}%`
+              }
+            }
+          }
+        }
+      });
+
+      const perfCtx = document.getElementById("perfChart");
+      if (perfChartInstance) perfChartInstance.destroy();
+      perfChartInstance = new Chart(perfCtx, {
+        type: "bar",
+        data: {
+          labels: ["ETF / Saham AS", "Saham Indonesia", "Emas"],
+          datasets: [
+            {
+              label: "Modal Pokok (IDR)",
+              data: [byClass.US_ETF.costIdr, byClass.ID_STOCK.costIdr, byClass.GOLD.costIdr],
+              backgroundColor: isDark ? "#475569" : "#94a3b8",
+              borderRadius: 6
+            },
+            {
+              label: "Nilai Pasar Kini (IDR)",
+              data: [byClass.US_ETF.valueIdr, byClass.ID_STOCK.valueIdr, byClass.GOLD.valueIdr],
+              backgroundColor: ["#6366f1", "#10b981", "#f59e0b"],
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: {
+              ticks: {
+                color: textColor,
+                callback: (v) => (v >= 1e6 ? `Rp ${(v / 1e6).toFixed(1)} Jt` : `Rp ${v}`)
+              },
+              grid: { color: gridColor }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtIdr(ctx.parsed.y)}`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      document.getElementById("usdRateInput").value = state.usdRate;
+      document.getElementById("dcaMonthlyInput").value = state.monthlyDca;
+      document.getElementById("targetUsInput").value = state.targets.US_ETF;
+      document.getElementById("targetIdInput").value = state.targets.ID_STOCK;
+      document.getElementById("targetGoldInput").value = state.targets.GOLD;
+      document.getElementById("targetRatioBadge").textContent =
+        `${state.targets.US_ETF}% : ${state.targets.ID_STOCK}% : ${state.targets.GOLD}%`;
+
+      const summary = computePortfolio();
+      latestSummary = summary;
+      const { holdings, byClass, totalCostIdr, totalValueIdr, totalDividendsIdr, dividendCount } = summary;
+
+      const gainIdr = totalValueIdr - totalCostIdr;
+      const gainPct = totalCostIdr > 0 ? (gainIdr / totalCostIdr) * 100 : 0;
+
+      document.getElementById("mTotalValue").textContent = fmtIdr(totalValueIdr);
+      document.getElementById("mTotalUsd").textContent = `≈ ${fmtUsd(state.usdRate > 0 ? totalValueIdr / state.usdRate : 0)} USD`;
+      document.getElementById("mTotalCost").textContent = fmtIdr(totalCostIdr);
+      document.getElementById("mTxCount").textContent = `${state.transactions.length} transaksi tercatat`;
+
+      const gainEl = document.getElementById("mGainLoss");
+      gainEl.textContent = (gainIdr > 0 ? "+" : "") + fmtIdr(gainIdr);
+      gainEl.className = "metric-value " + (gainIdr > 0 ? "text-pos" : gainIdr < 0 ? "text-neg" : "");
+      document.getElementById("mGainPct").textContent = `${gainPct >= 0 ? "+" : ""}${gainPct.toFixed(2)}%`;
+
+      document.getElementById("mDividends").textContent = fmtIdr(totalDividendsIdr);
+      document.getElementById("mDivCount").textContent = `${dividendCount} kali pembagian dividen`;
+
+      const classes = ["US_ETF", "ID_STOCK", "GOLD"];
+      let maxDev = 0;
+      for (const c of classes) {
+        const act = totalValueIdr > 0 ? (byClass[c].valueIdr / totalValueIdr) * 100 : 0;
+        const dev = Math.abs(act - (Number(state.targets[c]) || 0));
+        if (dev > maxDev) maxDev = dev;
+      }
+
+      const statusEl = document.getElementById("mStatusTitle");
+      if (totalValueIdr <= 0) {
+        statusEl.textContent = "Siap Mulai";
+        statusEl.className = "metric-value";
+        document.getElementById("mStatusSub").textContent = "Belum ada aset tercatat";
+      } else if (maxDev > 5) {
+        statusEl.textContent = "Perlu Rebalancing";
+        statusEl.className = "metric-value text-warn";
+        document.getElementById("mStatusSub").textContent = `Deviasi maks: ${maxDev.toFixed(1)}% (>5%)`;
+      } else {
+        statusEl.textContent = "Seimbang";
+        statusEl.className = "metric-value text-pos";
+        document.getElementById("mStatusSub").textContent = `Deviasi maks: ${maxDev.toFixed(1)}% (≤5%)`;
+      }
+
+      // Render Smart DCA Table
+      const dca = Number(state.monthlyDca) || 0;
+      const nextTotal = totalValueIdr + dca;
+      const deficits = {};
+      let sumDeficit = 0;
+      for (const c of classes) {
+        const targetVal = nextTotal * ((Number(state.targets[c]) || 0) / 100);
+        const need = Math.max(0, targetVal - byClass[c].valueIdr);
+        deficits[c] = need;
+        sumDeficit += need;
+      }
+
+      const dcaBody = document.getElementById("dcaTableBody");
+      dcaBody.innerHTML = classes
+        .map((c) => {
+          const val = byClass[c].valueIdr;
+          const actPct = totalValueIdr > 0 ? (val / totalValueIdr) * 100 : 0;
+          const tgtPct = Number(state.targets[c]) || 0;
+          const diff = actPct - tgtPct;
+          const allocDca =
+            sumDeficit > 0 ? dca * (deficits[c] / sumDeficit) : dca * (tgtPct / 100);
+
+          return `
+            <tr>
+              <td><strong>${classLabels[c]}</strong></td>
+              <td>${fmtIdr(val)}</td>
+              <td>${actPct.toFixed(1)}%</td>
+              <td>${tgtPct.toFixed(1)}%</td>
+              <td class="${diff < -2 ? "text-warn" : diff > 2 ? "text-pos" : ""}">${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%</td>
+              <td><strong>${fmtIdr(allocDca)}</strong></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // Render Holdings Table
+      const holdingsBody = document.getElementById("holdingsTableBody");
+      if (holdings.length === 0) {
+        holdingsBody.innerHTML = `<tr><td colspan="8" class="empty-state">Belum ada kepemilikan aset. Silakan catat pembelian pertama di tab <strong>Input Transaksi & Dividen</strong>.</td></tr>`;
+      } else {
+        holdingsBody.innerHTML = holdings
+          .map((h) => {
+            const pillClass = h.assetClass === "US_ETF" ? "pill-us" : h.assetClass === "ID_STOCK" ? "pill-id" : "pill-gold";
+            const unitStr =
+              h.assetClass === "US_ETF"
+                ? `${h.units.toFixed(4)} unit`
+                : h.assetClass === "ID_STOCK"
+                ? `${(h.units / 100).toFixed(0)} lot (${h.units.toFixed(0)} lbr)`
+                : `${h.units.toFixed(4)} gr`;
+            const avgStr = h.assetClass === "US_ETF" ? fmtUsd(h.avgPrice) : fmtIdr(h.avgPrice);
+            return `
+              <tr>
+                <td><span class="pill ${pillClass}">${classLabels[h.assetClass]}</span></td>
+                <td><strong>${h.ticker}</strong></td>
+                <td>${unitStr}</td>
+                <td>${avgStr}</td>
+                <td>
+                  <input class="inline-price" type="number" step="any" value="${h.currentPrice}"
+                    onchange="updateMarketPrice('${h.key}', this.value)" />
+                </td>
+                <td>${fmtIdr(h.costIdr)}</td>
+                <td><strong>${fmtIdr(h.valueIdr)}</strong></td>
+                <td class="${h.gainIdr >= 0 ? "text-pos" : "text-neg"}">
+                  ${h.gainIdr >= 0 ? "+" : ""}${fmtIdr(h.gainIdr)} (${h.gainPct.toFixed(2)}%)
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      // Render Transaction History
+      const txBody = document.getElementById("txHistoryBody");
+      if (state.transactions.length === 0) {
+        txBody.innerHTML = `<tr><td colspan="9" class="empty-state">Belum ada riwayat transaksi.</td></tr>`;
+      } else {
+        txBody.innerHTML = [...state.transactions]
+          .reverse()
+          .map((tx) => {
+            const isDiv = tx.type === "DIVIDEND";
+            const qtyStr = isDiv
+              ? "-"
+              : tx.assetClass === "ID_STOCK"
+              ? `${(tx.units / 100).toFixed(0)} lot`
+              : tx.assetClass === "GOLD"
+              ? `${tx.units} gr`
+              : `${tx.units} unit`;
+            const priceStr = tx.assetClass === "US_ETF" ? fmtUsd(tx.price) : fmtIdr(tx.price);
+            return `
+              <tr>
+                <td>${tx.date}</td>
+                <td><strong>${tx.type}</strong></td>
+                <td>${classLabels[tx.assetClass]}</td>
+                <td><strong>${tx.ticker}</strong></td>
+                <td>${qtyStr}</td>
+                <td>${priceStr}</td>
+                <td>${fmtIdr(tx.fee || 0)}</td>
+                <td>${tx.note || "-"}</td>
+                <td><button class="btn btn-danger btn-sm" type="button" onclick="deleteTx('${tx.id}')">Hapus</button></td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      // Render Simulation
+      renderSimulation(totalValueIdr);
+      renderChartsOnly();
+    }
+
+    function renderSimulation(currentPortfolioIdr) {
+      const years = Math.max(1, Number(document.getElementById("simYearsInput").value) || 25);
+      const rate = Math.max(0, Number(document.getElementById("simReturnInput").value) || 9.2);
+      const pmt = Number(state.monthlyDca) || 0;
+      const months = years * 12;
+      const r = rate / 100 / 12;
+
+      const fvInitial = currentPortfolioIdr * Math.pow(1 + r, months);
+      const fvDca = r > 0 ? pmt * ((Math.pow(1 + r, months) - 1) / r) : pmt * months;
+      const fvTotal = fvInitial + fvDca;
+      const totalAdded = pmt * months;
+
+      document.getElementById("simResultBox").innerHTML = `
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">Estimasi Nilai Akhir (${years} Tahun @ ${rate}% p.a.):</div>
+        <div style="font-size:22px; font-weight:800; color:var(--success); margin-bottom:6px;">${fmtIdr(fvTotal)}</div>
+        <div style="font-size:12px; color:var(--text-muted);">
+          Dari saldo kini ${fmtIdr(currentPortfolioIdr)} + akumulasi setoran baru ${fmtIdr(totalAdded)}
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 7. EVENT HANDLERS
+    // ==========================================
+    window.updateMarketPrice = function (key, val) {
+      const num = Number(val);
+      if (num > 0) {
+        state.marketPrices[key] = num;
+        saveState();
+        renderAll();
+      }
+    };
+
+    window.deleteTx = function (id) {
+      state.transactions = state.transactions.filter((t) => t.id !== id);
+      saveState();
+      renderAll();
+    };
+
+    document.getElementById("saveRateBtn").addEventListener("click", () => {
+      const val = Number(document.getElementById("usdRateInput").value);
+      if (val > 0) {
+        state.usdRate = val;
+        saveState();
+        renderAll();
+      }
+    });
+
+    document.getElementById("dcaMonthlyInput").addEventListener("change", (e) => {
+      const val = Number(e.target.value);
+      if (val >= 0) {
+        state.monthlyDca = val;
+        saveState();
+        renderAll();
+      }
+    });
+
+    const txTypeEl = document.getElementById("txType");
+    const txClassEl = document.getElementById("txClass");
+    function updateTxFormLabels() {
+      const isDiv = txTypeEl.value === "DIVIDEND";
+      const cls = txClassEl.value;
+      document.getElementById("qtyGroup").style.display = isDiv ? "none" : "flex";
+      document.getElementById("txQty").required = !isDiv;
+
+      if (isDiv) {
+        document.getElementById("txPriceLabel").textContent =
+          cls === "US_ETF" ? "Total Dividen Bersih (USD)" : "Total Dividen Bersih (IDR)";
+      } else {
+        document.getElementById("txQtyLabel").textContent =
+          cls === "ID_STOCK" ? "Jumlah Lot (1 Lot = 100 Lembar)" : cls === "GOLD" ? "Berat Emas (Gram)" : "Jumlah Unit / Lembar";
+        document.getElementById("txPriceLabel").textContent =
+          cls === "US_ETF" ? "Harga Beli per Unit (USD)" : cls === "GOLD" ? "Harga Beli per Gram (IDR)" : "Harga Beli per Lembar (IDR)";
+      }
+    }
+    txTypeEl.addEventListener("change", updateTxFormLabels);
+    txClassEl.addEventListener("change", updateTxFormLabels);
+
+    document.getElementById("txDate").valueAsDate = new Date();
+
+    document.getElementById("txForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const type = txTypeEl.value;
+      const assetClass = txClassEl.value;
+      const ticker = document.getElementById("txTicker").value.trim().toUpperCase();
+      const date = document.getElementById("txDate").value;
+      const rawQty = Number(document.getElementById("txQty").value) || 0;
+      const price = Number(document.getElementById("txPrice").value) || 0;
+      const fee = Number(document.getElementById("txFee").value) || 0;
+      const note = document.getElementById("txNote").value.trim();
+
+      const units = type === "BUY" ? (assetClass === "ID_STOCK" ? rawQty * 100 : rawQty) : 0;
+
+      state.transactions.push({
+        id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type,
+        assetClass,
+        ticker,
+        date,
+        units,
+        price,
+        fee,
+        note
+      });
+
+      if (type === "BUY" && price > 0) {
+        state.marketPrices[`${assetClass}:${ticker}`] = price;
+      }
+
+      saveState();
+      e.target.reset();
+      document.getElementById("txDate").valueAsDate = new Date();
+      document.getElementById("txFee").value = "0";
+      updateTxFormLabels();
+      renderAll();
+      switchTab("tabDashboard");
+    });
+
+    document.getElementById("saveTargetsBtn").addEventListener("click", () => {
+      const u = Number(document.getElementById("targetUsInput").value) || 0;
+      const i = Number(document.getElementById("targetIdInput").value) || 0;
+      const g = Number(document.getElementById("targetGoldInput").value) || 0;
+      if (Math.round(u + i + g) !== 100) {
+        alert("Total persentase target harus tepat 100%.");
+        return;
+      }
+      state.targets = { US_ETF: u, ID_STOCK: i, GOLD: g };
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("presetAggressiveBtn").addEventListener("click", () => {
+      state.targets = { US_ETF: 50, ID_STOCK: 35, GOLD: 15 };
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("presetBalancedBtn").addEventListener("click", () => {
+      state.targets = { US_ETF: 45, ID_STOCK: 35, GOLD: 20 };
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("simYearsInput").addEventListener("input", () => renderAll());
+    document.getElementById("simReturnInput").addEventListener("input", () => renderAll());
+
+    // Backup / Restore Modal
+    const backupModal = document.getElementById("backupModal");
+    document.getElementById("openBackupBtn").addEventListener("click", () => backupModal.classList.add("open"));
+    document.getElementById("closeBackupBtn").addEventListener("click", () => backupModal.classList.remove("open"));
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wealthtrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["id", "date", "type", "assetClass", "ticker", "units", "price", "fee", "note"];
+      const rows = state.transactions.map((t) =>
+        headers.map((k) => `"${String(t[k] ?? "").replace(/"/g, '""')}"`).join(",")
+      );
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wealthtrack-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!Array.isArray(parsed.transactions)) throw new Error("Format tidak valid");
+          state = {
+            usdRate: Number(parsed.usdRate) || 16200,
+            monthlyDca: Number(parsed.monthlyDca) >= 0 ? Number(parsed.monthlyDca) : 3000000,
+            targets: parsed.targets || { US_ETF: 50, ID_STOCK: 35, GOLD: 15 },
+            marketPrices: parsed.marketPrices || {},
+            transactions: parsed.transactions
+          };
+          saveState();
+          renderAll();
+          backupModal.classList.remove("open");
+          alert("Data berhasil di-restore!");
+        } catch {
+          alert("File JSON tidak valid.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("resetDataBtn").addEventListener("click", () => {
+      if (confirm("Yakin ingin menghapus seluruh data portofolio lokal menjadi kosong (Rp 0)?")) {
+        state = structuredClone(defaultState);
+        saveState();
+        renderAll();
+        backupModal.classList.remove("open");
+      }
+    });
+
+    // Init
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+    updateTxFormLabels();
+    renderAll();
+  </script>
+</body>
+</html>
